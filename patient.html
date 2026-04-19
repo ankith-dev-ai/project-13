@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urban Flow — Smart Healthcare Navigation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+  :root {
+    --bg: #070B14;
+    --surface: #0D1526;
+    --surface2: #111D35;
+    --border: rgba(99,179,237,0.12);
+    --accent: #38BDF8;
+    --accent2: #818CF8;
+    --emergency: #F87171;
+    --success: #34D399;
+    --warning: #FBBF24;
+    --text: #E2E8F0;
+    --muted: #64748B;
+    --card: rgba(6, 9, 15, 0.8);
+    --glow: rgba(56,189,248,0.15);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:'DM Sans',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  /* BACKGROUND */
+  .bg-mesh{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(ellipse 800px 600px at 20% 10%, rgba(56,189,248,0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 600px 800px at 80% 80%, rgba(129,140,248,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 400px 400px at 50% 50%, rgba(248,113,113,0.03) 0%, transparent 60%);
+  }
+  .grid-overlay{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+    background-size:60px 60px;
+  }
+  /* LAYOUT */
+  #app{position:relative;z-index:1;min-height:100vh;}
+  /* NAV */
+  nav{
+    position:fixed;top:0;left:0;right:0;z-index:100;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px 48px;
+    background:rgba(7,11,20,0.8);
+    backdrop-filter:blur(24px);
+    border-bottom:1px solid var(--border);
+  }
+  .logo{
+    font-family:'Syne',sans-serif;font-size:22px;font-weight:800;
+    color:var(--accent);letter-spacing:-0.5px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .logo-dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 12px var(--accent);
+    animation:pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.6;transform:scale(0.8);}}
+  .nav-right{display:flex;align-items:center;gap:16px;}
+  .nav-badge{
+    font-size:12px;font-weight:500;letter-spacing:0.05em;
+    padding:6px 14px;border-radius:100px;
+    background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.2);
+    color:var(--accent);
+  }
+  .staff-btn{
+    font-size:13px;font-weight:500;padding:8px 20px;
+    border-radius:100px;border:1px solid var(--border);
+    background:transparent;color:var(--muted);cursor:pointer;
+    text-decoration:none;transition:all 0.2s;
+  }
+  .staff-btn:hover{border-color:var(--accent);color:var(--accent);}
+  /* HERO */
+  .hero{
+    min-height:100vh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    padding:120px 24px 80px;text-align:center;
+  }
+  .hero-eyebrow{
+    font-size:11px;font-weight:600;letter-spacing:0.2em;text-transform:uppercase;
+    color:var(--accent);margin-bottom:24px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .hero-eyebrow::before,.hero-eyebrow::after{
+    content:'';flex:1;max-width:40px;height:1px;background:var(--accent);opacity:0.4;
+  }
+  .hero h1{
+    font-family:'Syne',sans-serif;font-size:clamp(48px,8vw,96px);
+    font-weight:800;line-height:0.95;letter-spacing:-3px;
+    background:linear-gradient(135deg,#E2E8F0 0%,var(--accent) 40%,var(--accent2) 80%);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    margin-bottom:24px;
+  }
+  .hero p{
+    font-size:18px;font-weight:300;color:var(--muted);
+    max-width:520px;line-height:1.7;margin-bottom:48px;
+  }
+  .hero-cta{
+    display:flex;gap:16px;flex-wrap:wrap;justify-content:center;
+  }
+  .btn-primary{
+    font-family:'Syne',sans-serif;font-size:15px;font-weight:700;
+    padding:16px 40px;border-radius:100px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#070B14;border:none;cursor:pointer;
+    transition:all 0.3s;letter-spacing:0.02em;
+    box-shadow:0 0 40px rgba(56,189,248,0.3);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 60px rgba(56,189,248,0.4);}
+  .btn-ghost{
+    font-family:'Syne',sans-serif;font-size:15px;font-weight:600;
+    padding:16px 32px;border-radius:100px;
+    background:transparent;color:var(--text);
+    border:1px solid var(--border);cursor:pointer;
+    transition:all 0.3s;
+  }
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent);}
+  /* STATS */
+  .stats-row{
+    display:flex;gap:48px;margin-top:64px;
+    border-top:1px solid var(--border);padding-top:48px;
+  }
+  .stat{text-align:center;}
+  .stat-num{
+    font-family:'Syne',sans-serif;font-size:36px;font-weight:800;
+    color:var(--accent);display:block;
+  }
+  .stat-label{font-size:12px;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;}
+  /* STEP INDICATOR */
+  .step-bar{
+    display:flex;align-items:center;justify-content:center;
+    padding:24px;gap:0;margin-bottom:0;
+    flex-wrap:nowrap;overflow-x:auto;
+  }
+  .step-item{
+    display:flex;align-items:center;flex-shrink:0;
+  }
+  .step-circle{
+    width:36px;height:36px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Syne',sans-serif;font-size:13px;font-weight:700;
+    border:2px solid var(--border);color:var(--muted);
+    background:var(--surface);transition:all 0.4s;flex-shrink:0;
+  }
+  .step-circle.active{
+    border-color:var(--accent);color:var(--accent);
+    background:rgba(56,189,248,0.1);
+    box-shadow:0 0 20px rgba(56,189,248,0.2);
+  }
+  .step-circle.done{
+    border-color:var(--success);background:var(--success);color:#070B14;
+  }
+  .step-label{
+    font-size:10px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;
+    color:var(--muted);margin-top:6px;white-space:nowrap;
+  }
+  .step-item.active .step-label{color:var(--accent);}
+  .step-connector{
+    height:1px;width:32px;background:var(--border);flex-shrink:0;margin:0 4px;
+    transition:background 0.4s;
+  }
+  .step-connector.done{background:var(--success);}
+  .step-col{display:flex;flex-direction:column;align-items:center;}
+  /* FORM CONTAINER */
+  .flow-container{
+    max-width:680px;margin:0 auto;padding:0 24px 120px;
+  }
+  /* CARD */
+  .card{
+    background:var(--card);
+    backdrop-filter:blur(24px);
+    border:1px solid var(--border);
+    border-radius:24px;
+    padding:40px;
+    margin-bottom:24px;
+    animation:slideUp 0.5s ease;
+  }
+  @keyframes slideUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+  .card-title{
+    font-family:'Syne',sans-serif;font-size:24px;font-weight:800;
+    letter-spacing:-0.5px;margin-bottom:6px;
+  }
+  .card-sub{font-size:14px;color:var(--muted);margin-bottom:32px;line-height:1.6;}
+  /* FORM */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .form-full{grid-column:1/-1;}
+  .field{display:flex;flex-direction:column;gap:8px;}
+  label{font-size:12px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);}
+  input,select,textarea{
+    font-family:'DM Sans',sans-serif;font-size:15px;
+    padding:14px 18px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid var(--border);
+    border-radius:12px;
+    color:var(--text);
+    outline:none;
+    transition:all 0.25s;
+    width:100%;
+  }
+  input::placeholder,textarea::placeholder{color:var(--muted);}
+  input:focus,select:focus,textarea:focus{
+    border-color:var(--accent);
+    background:rgba(56,189,248,0.05);
+    box-shadow:0 0 0 3px rgba(56,189,248,0.1);
+  }
+  select option{background:#0D1526;color:var(--text);}
+  textarea{resize:vertical;min-height:100px;}
+  /* SYMPTOM CLASSIFIER */
+  .classify-badge{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:10px 18px;border-radius:100px;font-size:13px;font-weight:600;
+    margin-top:12px;
+  }
+  .classify-emergency{
+    background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);
+    color:var(--emergency);
+  }
+  .classify-normal{
+    background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.3);
+    color:var(--success);
+  }
+  .classify-dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.5s infinite;}
+  /* HOSPITAL CARDS */
+  .hospital-list{display:flex;flex-direction:column;gap:12px;}
+  .hospital-card{
+    padding:20px 24px;border-radius:16px;
+    border:1px solid var(--border);
+    background:rgba(255,255,255,0.02);
+    cursor:pointer;transition:all 0.25s;
+    display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+  }
+  .hospital-card:hover,.hospital-card.selected{
+    border-color:var(--accent);background:rgba(56,189,248,0.05);
+    transform:translateY(-1px);
+  }
+  .hospital-card.selected{
+    box-shadow:0 0 30px rgba(56,189,248,0.1);
+  }
+  .hospital-name{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;}
+  .hospital-addr{font-size:13px;color:var(--muted);margin-top:4px;}
+  .hospital-meta{display:flex;gap:12px;margin-top:8px;flex-wrap:wrap;}
+  .tag{
+    font-size:11px;font-weight:500;padding:4px 10px;border-radius:100px;
+    background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--muted);
+  }
+  .tag.emergency{background:rgba(248,113,113,0.1);border-color:rgba(248,113,113,0.2);color:var(--emergency);}
+  .tag.rating{background:rgba(251,191,36,0.1);border-color:rgba(251,191,36,0.2);color:var(--warning);}
+  .map-btn{
+    font-size:12px;font-weight:600;padding:8px 14px;border-radius:100px;
+    background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.2);
+    color:var(--accent);cursor:pointer;white-space:nowrap;text-decoration:none;
+    transition:all 0.2s;
+  }
+  .map-btn:hover{background:rgba(56,189,248,0.2);}
+  .dist-badge{
+    font-family:'Syne',sans-serif;font-size:18px;font-weight:800;
+    color:var(--accent);text-align:right;white-space:nowrap;
+  }
+  .dist-badge small{font-size:11px;font-weight:400;color:var(--muted);display:block;}
+  /* DEPT GRID */
+  .dept-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;}
+  .dept-card{
+    padding:16px;border-radius:14px;
+    border:1px solid var(--border);background:rgba(255,255,255,0.02);
+    cursor:pointer;transition:all 0.25s;text-align:center;
+  }
+  .dept-card:hover,.dept-card.selected{
+    border-color:var(--accent2);background:rgba(129,140,248,0.05);
+  }
+  .dept-icon{font-size:24px;margin-bottom:6px;}
+  .dept-name{font-size:13px;font-weight:500;}
+  /* DOCTOR CARDS */
+  .doctor-list{display:flex;flex-direction:column;gap:10px;}
+  .doctor-card{
+    padding:16px 20px;border-radius:14px;
+    border:1px solid var(--border);background:rgba(255,255,255,0.02);
+    cursor:pointer;transition:all 0.25s;
+    display:flex;align-items:center;gap:16px;
+  }
+  .doctor-card:hover,.doctor-card.selected{
+    border-color:var(--success);background:rgba(52,211,153,0.05);
+  }
+  .doctor-avatar{
+    width:48px;height:48px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Syne',sans-serif;font-size:18px;font-weight:800;
+    color:#070B14;flex-shrink:0;
+  }
+  .doctor-name{font-weight:600;font-size:15px;}
+  .doctor-meta{font-size:12px;color:var(--muted);margin-top:2px;}
+  .doctor-avail{
+    margin-left:auto;font-size:11px;font-weight:600;padding:4px 10px;border-radius:100px;
+  }
+  .avail-yes{background:rgba(52,211,153,0.1);color:var(--success);}
+  .avail-no{background:rgba(100,116,139,0.1);color:var(--muted);}
+  /* QUEUE UI */
+  .queue-token{
+    text-align:center;padding:40px;
+    background:linear-gradient(135deg,rgba(56,189,248,0.08),rgba(129,140,248,0.08));
+    border:1px solid rgba(56,189,248,0.2);
+    border-radius:24px;margin-bottom:24px;
+    position:relative;overflow:hidden;
+  }
+  .queue-token::before{
+    content:'';position:absolute;inset:-50%;
+    background:radial-gradient(circle,rgba(56,189,248,0.05) 0%,transparent 60%);
+    animation:rotateGlow 8s linear infinite;
+  }
+  @keyframes rotateGlow{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+  .token-label{font-size:12px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+  .token-number{
+    font-family:'Syne',sans-serif;font-size:80px;font-weight:800;
+    color:var(--accent);line-height:1;
+    text-shadow:0 0 40px rgba(56,189,248,0.4);
+    position:relative;z-index:1;
+  }
+  .token-sub{font-size:13px;color:var(--muted);margin-top:8px;position:relative;z-index:1;}
+  .queue-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px;}
+  .q-stat{
+    text-align:center;padding:20px;border-radius:16px;
+    border:1px solid var(--border);background:rgba(255,255,255,0.02);
+  }
+  .q-stat-val{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;color:var(--accent);}
+  .q-stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:4px;}
+  /* LIVE QUEUE LIST */
+  .queue-list{display:flex;flex-direction:column;gap:8px;}
+  .queue-entry{
+    display:flex;align-items:center;gap:14px;
+    padding:12px 16px;border-radius:12px;
+    border:1px solid var(--border);background:rgba(255,255,255,0.02);
+    transition:all 0.3s;
+  }
+  .queue-entry.mine{
+    border-color:rgba(56,189,248,0.3);background:rgba(56,189,248,0.05);
+  }
+  .queue-entry.emergency-entry{
+    border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.05);
+  }
+  .q-pos{
+    font-family:'Syne',sans-serif;font-size:16px;font-weight:800;
+    width:32px;text-align:center;flex-shrink:0;
+  }
+  .q-name{font-weight:500;font-size:14px;}
+  .q-level{
+    margin-left:auto;font-size:10px;font-weight:700;
+    padding:3px 8px;border-radius:100px;
+    letter-spacing:0.08em;
+  }
+  .q-wait{font-size:11px;color:var(--muted);}
+  /* NOTIFICATIONS FEED */
+  .notif-feed{display:flex;flex-direction:column;gap:8px;}
+  .notif-item{
+    padding:12px 16px;border-radius:12px;
+    border-left:3px solid var(--accent);
+    background:rgba(56,189,248,0.04);
+    font-size:13px;line-height:1.5;
+  }
+  .notif-item.emergency{border-color:var(--emergency);background:rgba(248,113,113,0.04);}
+  .notif-item.success{border-color:var(--success);background:rgba(52,211,153,0.04);}
+  .notif-item.urgent{border-color:var(--warning);background:rgba(251,191,36,0.04);}
+  .notif-time{font-size:10px;color:var(--muted);margin-top:4px;}
+  /* LOCATION */
+  .location-box{
+    padding:20px 24px;border-radius:16px;
+    border:1px solid var(--border);
+    background:rgba(255,255,255,0.02);
+    display:flex;align-items:center;gap:16px;
+    cursor:pointer;transition:all 0.25s;
+  }
+  .location-box:hover{border-color:var(--accent);}
+  .location-icon{font-size:32px;}
+  .location-detected{
+    font-size:13px;font-weight:600;color:var(--success);
+    display:flex;align-items:center;gap:6px;margin-top:4px;
+  }
+  /* BUTTONS */
+  .btn{
+    font-family:'Syne',sans-serif;font-size:14px;font-weight:700;
+    padding:14px 32px;border-radius:100px;cursor:pointer;
+    border:none;transition:all 0.25s;letter-spacing:0.03em;width:100%;
+  }
+  .btn-primary-full{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#070B14;
+    box-shadow:0 4px 24px rgba(56,189,248,0.25);
+  }
+  .btn-primary-full:hover{transform:translateY(-1px);box-shadow:0 8px 32px rgba(56,189,248,0.35);}
+  .btn-secondary{background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--text);}
+  .btn-secondary:hover{background:rgba(255,255,255,0.08);}
+  .btn-danger{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.2);color:var(--emergency);}
+  .btn-danger:hover{background:rgba(248,113,113,0.2);}
+  .btn-row{display:flex;gap:12px;}
+  .btn-row .btn{flex:1;}
+  /* SECTION HEADER */
+  .section-head{
+    padding:80px 0 24px;text-align:center;
+  }
+  .section-eyebrow{
+    font-size:11px;font-weight:600;letter-spacing:0.2em;
+    text-transform:uppercase;color:var(--accent);
+    margin-bottom:12px;
+  }
+  /* TOAST */
+  #toast-container{
+    position:fixed;bottom:24px;right:24px;z-index:9999;
+    display:flex;flex-direction:column;gap:8px;
+    pointer-events:none;
+  }
+  .toast{
+    padding:14px 20px;border-radius:14px;
+    backdrop-filter:blur(24px);
+    font-size:14px;font-weight:500;
+    border:1px solid;min-width:280px;max-width:380px;
+    animation:toastIn 0.4s ease;pointer-events:all;
+    display:flex;align-items:flex-start;gap:10px;
+  }
+  @keyframes toastIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+  .toast.info{background:rgba(56,189,248,0.12);border-color:rgba(56,189,248,0.25);color:var(--text);}
+  .toast.success{background:rgba(52,211,153,0.12);border-color:rgba(52,211,153,0.25);color:var(--text);}
+  .toast.error{background:rgba(248,113,113,0.12);border-color:rgba(248,113,113,0.25);color:var(--text);}
+  .toast.warning{background:rgba(251,191,36,0.12);border-color:rgba(251,191,36,0.25);color:var(--text);}
+  /* HIDE/SHOW */
+  .hidden{display:none!important;}
+  /* STEPS */
+  #step-1,#step-2,#step-3,#step-4,#step-5,#step-6{display:none;}
+  #step-1.active,#step-2.active,#step-3.active,#step-4.active,#step-5.active,#step-6.active{display:block;}
+  /* MAP BUTTONS ROW */
+  .maps-row{display:flex;gap:12px;margin-top:16px;}
+  .maps-link{
+    flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:12px;border-radius:14px;font-size:13px;font-weight:600;
+    text-decoration:none;transition:all 0.25s;cursor:pointer;
+  }
+  .maps-google{background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.2);color:var(--success);}
+  .maps-apple{background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.2);color:var(--accent);}
+  .maps-google:hover{background:rgba(52,211,153,0.2);}
+  .maps-apple:hover{background:rgba(56,189,248,0.2);}
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+  /* Emergency Banner */
+  .emergency-banner{
+    padding:16px 24px;border-radius:14px;
+    background:rgba(248,113,113,0.1);
+    border:1px solid rgba(248,113,113,0.3);
+    display:flex;align-items:center;gap:12px;
+    margin-bottom:20px;
+  }
+  .emergency-icon{font-size:24px;animation:pulse 1s infinite;}
+  .emergency-text{font-size:14px;line-height:1.5;}
+  .emergency-text strong{color:var(--emergency);}
+  .loading-bar{
+    height:2px;width:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));
+    border-radius:1px;animation:loading 1.5s ease-in-out infinite;
+    transform-origin:left;
+  }
+  @keyframes loading{0%{transform:scaleX(0);}50%{transform:scaleX(0.7);}100%{transform:scaleX(1);}}
+  @media(max-width:600px){
+    nav{padding:16px 20px;}
+    .card{padding:24px 20px;}
+    .form-grid{grid-template-columns:1fr;}
+    .queue-stats{grid-template-columns:1fr 1fr;}
+    .btn-row{flex-direction:column;}
+    .maps-row{flex-direction:column;}
+  }
+</style>
+</head>
+<body>
+<div class="bg-mesh"></div>
+<div class="grid-overlay"></div>
+<div id="toast-container"></div>
+
+<nav>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Urban Flow
+  </div>
+  <div class="nav-right">
+    <div class="nav-badge">🟢 Live</div>
+    <a href="staff.html" class="staff-btn" target="_blank">Staff Dashboard →</a>
+  </div>
+</nav>
+
+<div id="app">
+  <!-- HERO -->
+  <section id="hero" class="hero">
+    <div class="hero-eyebrow">Smart Healthcare Navigation</div>
+    <h1>Healthcare,<br>Reimagined.</h1>
+    <p>Skip the wait. Find the right doctor. Book your spot in line — all from right here.</p>
+    <div class="hero-cta">
+      <button class="btn-primary" onclick="startFlow()">Get Started →</button>
+      <a href="staff.html" class="btn-ghost" target="_blank">Staff Dashboard</a>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><span class="stat-num" id="stat-hospitals">5</span><span class="stat-label">Hospitals</span></div>
+      <div class="stat"><span class="stat-num" id="stat-doctors">30+</span><span class="stat-label">Doctors</span></div>
+      <div class="stat"><span class="stat-num" id="stat-patients">—</span><span class="stat-label">Registered</span></div>
+    </div>
+  </section>
+
+  <!-- FLOW CONTAINER -->
+  <div id="flow-section" class="hidden">
+    <!-- STEP BAR -->
+    <div class="step-bar" id="stepBar">
+      <div class="step-item active" id="si-1">
+        <div class="step-col">
+          <div class="step-circle active" id="sc-1">1</div>
+          <div class="step-label">You</div>
+        </div>
+      </div>
+      <div class="step-connector" id="conn-1"></div>
+      <div class="step-item" id="si-2">
+        <div class="step-col">
+          <div class="step-circle" id="sc-2">2</div>
+          <div class="step-label">Symptoms</div>
+        </div>
+      </div>
+      <div class="step-connector" id="conn-2"></div>
+      <div class="step-item" id="si-3">
+        <div class="step-col">
+          <div class="step-circle" id="sc-3">3</div>
+          <div class="step-label">Location</div>
+        </div>
+      </div>
+      <div class="step-connector" id="conn-3"></div>
+      <div class="step-item" id="si-4">
+        <div class="step-col">
+          <div class="step-circle" id="sc-4">4</div>
+          <div class="step-label">Hospital</div>
+        </div>
+      </div>
+      <div class="step-connector" id="conn-4"></div>
+      <div class="step-item" id="si-5">
+        <div class="step-col">
+          <div class="step-circle" id="sc-5">5</div>
+          <div class="step-label">Doctor</div>
+        </div>
+      </div>
+      <div class="step-connector" id="conn-5"></div>
+      <div class="step-item" id="si-6">
+        <div class="step-col">
+          <div class="step-circle" id="sc-6">6</div>
+          <div class="step-label">Queue</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-container">
+      <!-- STEP 1: REGISTRATION -->
+      <div id="step-1" class="active">
+        <div class="card">
+          <div class="card-title">Let's get you registered ✦</div>
+          <div class="card-sub">Your information is encrypted and used only for your care.</div>
+          <div class="form-grid">
+            <div class="field form-full">
+              <label>Full Name</label>
+              <input type="text" id="f-name" placeholder="e.g. Aditya Kumar" />
+            </div>
+            <div class="field">
+              <label>Age</label>
+              <input type="number" id="f-age" placeholder="28" min="0" max="120" />
+            </div>
+            <div class="field">
+              <label>Gender</label>
+              <select id="f-gender">
+                <option value="">Select</option>
+                <option>Male</option><option>Female</option><option>Non-binary</option><option>Prefer not to say</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Phone Number</label>
+              <input type="tel" id="f-phone" placeholder="+91 98765 43210" />
+            </div>
+            <div class="field">
+              <label>Email</label>
+              <input type="email" id="f-email" placeholder="you@example.com" />
+            </div>
+            <div class="field">
+              <label>Blood Group</label>
+              <select id="f-blood">
+                <option value="">Unknown</option>
+                <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+                <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+              </select>
+            </div>
+            <div class="field form-full">
+              <label>Emergency Contact</label>
+              <input type="tel" id="f-emergency" placeholder="Emergency contact number" />
+            </div>
+          </div>
+          <br>
+          <button class="btn btn-primary-full" onclick="submitStep1()">Continue →</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: SYMPTOMS -->
+      <div id="step-2">
+        <div class="card">
+          <div class="card-title">How are you feeling? 🩺</div>
+          <div class="card-sub">Describe your symptoms in as much detail as possible. Our AI will classify the urgency level.</div>
+          <div class="field">
+            <label>Your Symptoms</label>
+            <textarea id="f-symptoms" placeholder="e.g. I have severe chest pain and shortness of breath since 2 hours..." oninput="liveClassify()"></textarea>
+          </div>
+          <div id="classify-result"></div>
+          <br>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
+            <button class="btn btn-primary-full" onclick="submitStep2()">Continue →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: LOCATION -->
+      <div id="step-3">
+        <div class="card">
+          <div class="card-title">Where are you? 📍</div>
+          <div class="card-sub">We'll find the nearest hospitals and guide you there.</div>
+          <div class="location-box" onclick="detectLocation()" id="loc-box">
+            <div class="location-icon">🌐</div>
+            <div>
+              <div style="font-weight:600;font-size:15px;">Auto-detect Location</div>
+              <div style="font-size:13px;color:var(--muted);margin-top:2px;">Uses your device GPS</div>
+              <div class="location-detected hidden" id="loc-detected">✅ Location found!</div>
+            </div>
+          </div>
+          <div style="text-align:center;margin:16px 0;font-size:13px;color:var(--muted);">— or enter manually —</div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Latitude</label>
+              <input type="number" id="f-lat" placeholder="12.9716" step="0.0001" />
+            </div>
+            <div class="field">
+              <label>Longitude</label>
+              <input type="number" id="f-lng" placeholder="77.5946" step="0.0001" />
+            </div>
+            <div class="field form-full">
+              <label>Your Address (optional)</label>
+              <input type="text" id="f-address" placeholder="Your current address" />
+            </div>
+          </div>
+          <br>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
+            <button class="btn btn-primary-full" onclick="submitStep3()">Find Hospitals →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 4: HOSPITAL -->
+      <div id="step-4">
+        <div class="card">
+          <div class="card-title">Choose your hospital 🏥</div>
+          <div class="card-sub">Sorted by distance from your location. All have 24/7 emergency.</div>
+          <div id="emergency-alert-hospital" class="hidden emergency-banner">
+            <div class="emergency-icon">🚨</div>
+            <div class="emergency-text">
+              <strong>Emergency Detected!</strong> Please call <strong>108</strong> immediately or proceed to the nearest emergency department.
+            </div>
+          </div>
+          <div class="hospital-list" id="hospital-list">
+            <div style="text-align:center;padding:40px;color:var(--muted);">
+              <div class="loading-bar" style="max-width:200px;margin:0 auto 16px;"></div>
+              Loading hospitals...
+            </div>
+          </div>
+          <br>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+            <button class="btn btn-primary-full" onclick="submitStep4()">Select Department →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 5: DOCTOR -->
+      <div id="step-5">
+        <div class="card">
+          <div class="card-title">Choose a department 🔬</div>
+          <div class="card-sub">Select the department that best matches your condition.</div>
+          <div class="dept-grid" id="dept-grid"></div>
+        </div>
+        <div class="card hidden" id="doctor-section">
+          <div class="card-title">Available Doctors 👨‍⚕️</div>
+          <div class="card-sub" id="doctor-sub">Select a doctor to continue.</div>
+          <div class="doctor-list" id="doctor-list"></div>
+        </div>
+        <div class="card hidden" id="confirm-section">
+          <div class="card-title">Ready to book ✦</div>
+          <div id="booking-summary"></div>
+          <br>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="goStep(4)">← Back</button>
+            <button class="btn btn-primary-full" onclick="bookQueue()">Book My Spot 🎫</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 6: QUEUE -->
+      <div id="step-6">
+        <div class="card queue-token">
+          <div class="token-label">Your Token</div>
+          <div class="token-number" id="q-token">—</div>
+          <div class="token-sub" id="q-hospital-name">Loading...</div>
+        </div>
+        <div class="queue-stats">
+          <div class="q-stat">
+            <div class="q-stat-val" id="q-position">—</div>
+            <div class="q-stat-label">Position</div>
+          </div>
+          <div class="q-stat">
+            <div class="q-stat-val" id="q-wait">—</div>
+            <div class="q-stat-label">Est. Wait</div>
+          </div>
+          <div class="q-stat">
+            <div class="q-stat-val" id="q-total">—</div>
+            <div class="q-stat-label">Total Queue</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="font-size:18px;margin-bottom:16px;">Live Queue 📡</div>
+          <div class="queue-list" id="live-queue"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="font-size:18px;margin-bottom:8px;">Map Navigation 🗺️</div>
+          <div class="card-sub">Open in your preferred maps app.</div>
+          <div class="maps-row" id="maps-row"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="font-size:18px;margin-bottom:16px;">Notifications 🔔</div>
+          <div class="notif-feed" id="notif-feed"></div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-danger" onclick="cancelBooking()">Cancel Booking</button>
+          <button class="btn btn-secondary" onclick="refreshQueue()">↻ Refresh</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:3001/api';
+const socket = io('http://localhost:3001');
+let state = {
+  currentStep: 1, patientId: null, patient: null,
+  lat: null, lng: null, hospitals: [],
+  selectedHospital: null, selectedDepartment: null,
+  selectedDoctor: null, token: null, bookingEntry: null
+};
+
+// ─── SOCKET ────────────────────────────────────────────────────────────────────
+socket.on('connect', () => console.log('Socket connected'));
+socket.on('queueUpdate', (data) => {
+  if (state.currentStep === 6 &&
+      data.hospitalId === state.selectedHospital?.id &&
+      data.department === state.selectedDepartment) {
+    refreshQueue();
+    const action = data.action;
+    const msg = action === 'BOOKED' ? `New patient joined queue: ${data.patient?.patientName}`
+              : action === 'CALLED' ? `Token #${data.calledPatient?.token} was called`
+              : `A patient left the queue`;
+    showToast(msg, action === 'CALLED' ? 'warning' : 'info');
+  }
+});
+socket.on('notification', (notif) => {
+  if (state.patient && notif.phone === state.patient.phone) {
+    addNotifToFeed(notif);
+    showToast(notif.message, notif.type === 'emergency' ? 'error' : notif.type);
+  }
+});
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+function showToast(msg, type = 'info', dur = 5000) {
+  const icons = { info: 'ℹ️', success: '✅', error: '🚨', warning: '⚠️', urgent: '🔔' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').prepend(el);
+  setTimeout(() => el.remove(), dur);
+}
+
+// ─── STEP CONTROL ─────────────────────────────────────────────────────────────
+function startFlow() {
+  document.getElementById('hero').classList.add('hidden');
+  document.getElementById('flow-section').classList.remove('hidden');
+  goStep(1);
+  loadStats();
+}
+
+function goStep(n) {
+  for (let i = 1; i <= 6; i++) {
+    document.getElementById(`step-${i}`).classList.toggle('active', i === n);
+    const sc = document.getElementById(`sc-${i}`);
+    if (i < n) { sc.className = 'step-circle done'; sc.innerHTML = '✓'; }
+    else if (i === n) { sc.className = 'step-circle active'; sc.innerHTML = i; }
+    else { sc.className = 'step-circle'; sc.innerHTML = i; }
+    if (i < 6) document.getElementById(`conn-${i}`).className = `step-connector${i < n ? ' done' : ''}`;
+  }
+  state.currentStep = n;
+  window.scrollTo({ top: document.querySelector('.step-bar').offsetTop - 80, behavior: 'smooth' });
+}
+
+// ─── STEP 1: REGISTER ─────────────────────────────────────────────────────────
+async function submitStep1() {
+  const name = document.getElementById('f-name').value.trim();
+  const age = document.getElementById('f-age').value;
+  const phone = document.getElementById('f-phone').value.trim();
+  if (!name || !phone) { showToast('Please fill in Name and Phone number', 'error'); return; }
+
+  try {
+    const res = await fetch(`${API}/patients`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name, age,
+        gender: document.getElementById('f-gender').value,
+        phone,
+        email: document.getElementById('f-email').value,
+        bloodGroup: document.getElementById('f-blood').value,
+        emergencyContact: document.getElementById('f-emergency').value
+      })
+    });
+    const data = await res.json();
+    state.patientId = data.patient.id;
+    state.patient = data.patient;
+    showToast(`Welcome, ${name}! 👋`, 'success');
+    goStep(2);
+  } catch(e) { showToast('Server error — is the backend running?', 'error'); }
+}
+
+// ─── STEP 2: SYMPTOMS ─────────────────────────────────────────────────────────
+let classifyTimer;
+function liveClassify() {
+  clearTimeout(classifyTimer);
+  classifyTimer = setTimeout(async () => {
+    const sym = document.getElementById('f-symptoms').value.trim();
+    if (!sym) { document.getElementById('classify-result').innerHTML = ''; return; }
+    try {
+      const res = await fetch(`${API}/classify`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ symptoms: sym })
+      });
+      const data = await res.json();
+      const cls = data.level === 'EMERGENCY';
+      document.getElementById('classify-result').innerHTML = `
+        <div class="classify-badge ${cls ? 'classify-emergency' : 'classify-normal'}">
+          <div class="classify-dot"></div>
+          ${cls ? '🚨 EMERGENCY' : '✅ NORMAL'} — ${data.level}
+          ${cls && data.matched.length ? `<small style="opacity:0.7">Detected: ${data.matched.join(', ')}</small>` : ''}
+        </div>`;
+    } catch{}
+  }, 400);
+}
+
+async function submitStep2() {
+  const sym = document.getElementById('f-symptoms').value.trim();
+  if (!sym) { showToast('Please describe your symptoms', 'error'); return; }
+  try {
+    await fetch(`${API}/patients`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ ...state.patient, symptoms: sym })
+    });
+  } catch {}
+  if (state.patient) state.patient.symptoms = sym;
+  // Update patient with symptoms
+  goStep(3);
+}
+
+// ─── STEP 3: LOCATION ─────────────────────────────────────────────────────────
+function detectLocation() {
+  if (!navigator.geolocation) { showToast('Geolocation not supported', 'error'); return; }
+  showToast('Detecting location...', 'info', 2000);
+  navigator.geolocation.getCurrentPosition(pos => {
+    state.lat = pos.coords.latitude;
+    state.lng = pos.coords.longitude;
+    document.getElementById('f-lat').value = state.lat.toFixed(4);
+    document.getElementById('f-lng').value = state.lng.toFixed(4);
+    document.getElementById('loc-detected').classList.remove('hidden');
+    showToast('Location detected! 📍', 'success');
+  }, () => {
+    // Default to Bengaluru if denied
+    state.lat = 12.9716; state.lng = 77.5946;
+    document.getElementById('f-lat').value = '12.9716';
+    document.getElementById('f-lng').value = '77.5946';
+    document.getElementById('loc-detected').classList.remove('hidden');
+    showToast('Using Bengaluru as default location', 'warning');
+  });
+}
+
+function submitStep3() {
+  const lat = parseFloat(document.getElementById('f-lat').value) || 12.9716;
+  const lng = parseFloat(document.getElementById('f-lng').value) || 77.5946;
+  state.lat = lat; state.lng = lng;
+  if (state.patient) state.patient.address = document.getElementById('f-address').value;
+  loadHospitals();
+  goStep(4);
+}
+
+// ─── STEP 4: HOSPITAL ─────────────────────────────────────────────────────────
+async function loadHospitals() {
+  try {
+    const res = await fetch(`${API}/hospitals?lat=${state.lat}&lng=${state.lng}`);
+    state.hospitals = await res.json();
+    renderHospitals();
+    if (state.patient?.classification?.level === 'EMERGENCY') {
+      document.getElementById('emergency-alert-hospital').classList.remove('hidden');
+    }
+  } catch(e) { showToast('Could not load hospitals', 'error'); }
+}
+
+function renderHospitals() {
+  const list = document.getElementById('hospital-list');
+  list.innerHTML = state.hospitals.map(h => `
+    <div class="hospital-card" id="hc-${h.id}" onclick="selectHospital('${h.id}')">
+      <div style="flex:1">
+        <div class="hospital-name">${h.name}</div>
+        <div class="hospital-addr">📍 ${h.address} · ${h.phone}</div>
+        <div class="hospital-meta">
+          ${h.emergency ? '<span class="tag emergency">🚨 24/7 Emergency</span>' : ''}
+          <span class="tag rating">⭐ ${h.rating}</span>
+          ${h.departments.slice(0,3).map(d => `<span class="tag">${d}</span>`).join('')}
+          ${h.departments.length > 3 ? `<span class="tag">+${h.departments.length - 3} more</span>` : ''}
+        </div>
+        <div class="maps-row" style="margin-top:12px">
+          <a class="maps-link maps-google" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}" target="_blank">🗺️ Google Maps</a>
+          <a class="maps-link maps-apple" href="https://maps.apple.com/?daddr=${h.lat},${h.lng}" target="_blank">🍎 Apple Maps</a>
+        </div>
+      </div>
+      <div>
+        <div class="dist-badge">${h.distance ?? '—'}<small>km away</small></div>
+      </div>
+    </div>`).join('');
+}
+
+function selectHospital(id) {
+  document.querySelectorAll('.hospital-card').forEach(el => el.classList.remove('selected'));
+  document.getElementById(`hc-${id}`).classList.add('selected');
+  state.selectedHospital = state.hospitals.find(h => h.id === id);
+}
+
+function submitStep4() {
+  if (!state.selectedHospital) { showToast('Please select a hospital', 'error'); return; }
+  loadDepts();
+  goStep(5);
+}
+
+// ─── STEP 5: DEPT + DOCTOR ────────────────────────────────────────────────────
+const deptIcons = {
+  'Cardiology':'❤️','Neurology':'🧠','Orthopedics':'🦴','Emergency':'🚨',
+  'General Medicine':'⚕️','Pediatrics':'👶','Oncology':'🔬','ENT':'👂',
+  'Dermatology':'🧬','Gynecology':'🌸','Urology':'💊','Psychiatry':'🧘',
+  'Ophthalmology':'👁️','Transplant':'🫀','default':'🏥'
+};
+
+function loadDepts() {
+  const depts = state.selectedHospital.departments;
+  document.getElementById('dept-grid').innerHTML = depts.map(d => `
+    <div class="dept-card" id="dc-${d.replace(/\s/g,'_')}" onclick="selectDept('${d}')">
+      <div class="dept-icon">${deptIcons[d] || deptIcons.default}</div>
+      <div class="dept-name">${d}</div>
+    </div>`).join('');
+}
+
+async function selectDept(dept) {
+  document.querySelectorAll('.dept-card').forEach(el => el.classList.remove('selected'));
+  document.getElementById(`dc-${dept.replace(/\s/g,'_')}`).classList.add('selected');
+  state.selectedDepartment = dept;
+  state.selectedDoctor = null;
+  document.getElementById('confirm-section').classList.add('hidden');
+
+  // Load doctors
+  try {
+    const res = await fetch(`${API}/hospitals/${state.selectedHospital.id}/departments/${encodeURIComponent(dept)}/doctors`);
+    const doctors = await res.json();
+    const section = document.getElementById('doctor-section');
+    section.classList.remove('hidden');
+    document.getElementById('doctor-sub').textContent = `${doctors.length} doctor${doctors.length !== 1 ? 's' : ''} in ${dept}`;
+    document.getElementById('doctor-list').innerHTML = doctors.length
+      ? doctors.map(d => `
+          <div class="doctor-card" id="doc-${d.id}" onclick="selectDoctor(${JSON.stringify(d).replace(/"/g,'&quot;')})">
+            <div class="doctor-avatar">${d.name.split(' ')[1]?.[0] || d.name[0]}</div>
+            <div>
+              <div class="doctor-name">${d.name}</div>
+              <div class="doctor-meta">⭐ ${d.rating} · ${d.experience} · Next: ${d.nextSlot}</div>
+            </div>
+            <div class="doctor-avail ${d.available ? 'avail-yes' : 'avail-no'}">${d.available ? '● Available' : '○ Busy'}</div>
+          </div>`).join('')
+      : '<div style="color:var(--muted);text-align:center;padding:24px">No doctors listed</div>';
+  } catch { showToast('Could not load doctors', 'error'); }
+}
+
+function selectDoctor(doctor) {
+  document.querySelectorAll('.doctor-card').forEach(el => el.classList.remove('selected'));
+  document.getElementById(`doc-${doctor.id}`).classList.add('selected');
+  state.selectedDoctor = doctor;
+  renderBookingSummary();
+  document.getElementById('confirm-section').classList.remove('hidden');
+  setTimeout(() => document.getElementById('confirm-section').scrollIntoView({ behavior:'smooth', block:'nearest' }), 100);
+}
+
+function renderBookingSummary() {
+  document.getElementById('booking-summary').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      ${[
+        ['🏥 Hospital', state.selectedHospital.name],
+        ['📍 Address', state.selectedHospital.address],
+        ['🔬 Department', state.selectedDepartment],
+        ['👨‍⚕️ Doctor', state.selectedDoctor.name],
+        ['⏰ Next Slot', state.selectedDoctor.nextSlot],
+        ['👤 Patient', state.patient?.name || '—'],
+        ['📞 Phone', state.patient?.phone || '—'],
+        ['🩺 Classification', state.patient?.classification?.level || '—']
+      ].map(([k,v]) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--muted);font-size:13px">${k}</span>
+          <span style="font-weight:500;font-size:14px">${v}</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+// ─── BOOK QUEUE ───────────────────────────────────────────────────────────────
+async function bookQueue() {
+  if (!state.selectedDoctor) { showToast('Please select a doctor', 'error'); return; }
+  try {
+    const res = await fetch(`${API}/queue/book`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        patientId: state.patientId,
+        hospitalId: state.selectedHospital.id,
+        department: state.selectedDepartment,
+        doctorId: state.selectedDoctor.id
+      })
+    });
+    const data = await res.json();
+    state.token = data.token;
+    state.bookingEntry = data.entry;
+
+    // Join socket room
+    socket.emit('joinQueue', { hospitalId: state.selectedHospital.id, department: state.selectedDepartment });
+
+    goStep(6);
+    renderQueuePage(data);
+    showToast(`Token #${data.token} booked! 🎫`, 'success');
+  } catch(e) { showToast('Booking failed — check backend', 'error'); }
+}
+
+// ─── STEP 6: QUEUE PAGE ───────────────────────────────────────────────────────
+function renderQueuePage(data) {
+  document.getElementById('q-token').textContent = `#${data.token}`;
+  document.getElementById('q-hospital-name').textContent =
+    `${state.selectedHospital.name} — ${state.selectedDepartment}`;
+  document.getElementById('q-position').textContent = data.position;
+  document.getElementById('q-wait').textContent = `~${data.estimatedWait}m`;
+
+  // Maps
+  const h = state.selectedHospital;
+  document.getElementById('maps-row').innerHTML = `
+    <a class="maps-link maps-google" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}" target="_blank">🗺️ Google Maps</a>
+    <a class="maps-link maps-apple" href="https://maps.apple.com/?daddr=${h.lat},${h.lng}" target="_blank">🍎 Apple Maps</a>`;
+
+  refreshQueue();
+  loadNotifications();
+}
+
+async function refreshQueue() {
+  if (!state.selectedHospital || !state.selectedDepartment) return;
+  try {
+    const res = await fetch(`${API}/queue/${state.selectedHospital.id}/${encodeURIComponent(state.selectedDepartment)}`);
+    const queue = await res.json();
+    document.getElementById('q-total').textContent = queue.length;
+
+    const myEntry = queue.find(e => e.patientId === state.patientId);
+    if (myEntry) {
+      document.getElementById('q-position').textContent = myEntry.position;
+      document.getElementById('q-wait').textContent = `~${myEntry.estimatedWait}m`;
+    }
+
+    document.getElementById('live-queue').innerHTML = queue.length
+      ? queue.map(e => {
+          const isMe = e.patientId === state.patientId;
+          const isEmergency = e.level === 'EMERGENCY';
+          return `<div class="queue-entry ${isMe ? 'mine' : ''} ${isEmergency ? 'emergency-entry' : ''}">
+            <div class="q-pos" style="color:${isMe ? 'var(--accent)' : isEmergency ? 'var(--emergency)' : 'var(--muted)'}">${e.position}</div>
+            <div>
+              <div class="q-name">${isMe ? '👤 You' : e.patientName}</div>
+              <div class="q-wait">Token #${e.token} · ~${e.estimatedWait} min wait</div>
+            </div>
+            <div class="q-level" style="background:${isEmergency ? 'rgba(248,113,113,0.1)' : 'rgba(52,211,153,0.1)'};color:${isEmergency ? 'var(--emergency)' : 'var(--success)'}">${e.level}</div>
+          </div>`;
+        }).join('')
+      : '<div style="text-align:center;padding:24px;color:var(--muted)">Queue is empty</div>';
+  } catch {}
+}
+
+async function cancelBooking() {
+  if (!confirm('Cancel your spot in the queue?')) return;
+  try {
+    await fetch(`${API}/queue/cancel`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ patientId: state.patientId, hospitalId: state.selectedHospital.id, department: state.selectedDepartment })
+    });
+    showToast('Booking cancelled', 'warning');
+    goStep(5);
+  } catch { showToast('Could not cancel', 'error'); }
+}
+
+// ─── NOTIFICATIONS ────────────────────────────────────────────────────────────
+async function loadNotifications() {
+  try {
+    const res = await fetch(`${API}/notifications`);
+    const notifs = await res.json();
+    const mine = notifs.filter(n => n.phone === state.patient?.phone);
+    document.getElementById('notif-feed').innerHTML = mine.length
+      ? mine.slice(0,10).map(n => `
+          <div class="notif-item ${n.type}">
+            ${n.message}
+            <div class="notif-time">${new Date(n.timestamp).toLocaleTimeString()}</div>
+          </div>`).join('')
+      : '<div style="color:var(--muted);text-align:center;padding:16px">No notifications yet</div>';
+  } catch {}
+}
+
+function addNotifToFeed(notif) {
+  const feed = document.getElementById('notif-feed');
+  if (!feed) return;
+  const el = document.createElement('div');
+  el.className = `notif-item ${notif.type}`;
+  el.innerHTML = `${notif.message}<div class="notif-time">${new Date(notif.timestamp).toLocaleTimeString()}</div>`;
+  feed.prepend(el);
+}
+
+// ─── STATS ────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch(`${API}/stats`);
+    const data = await res.json();
+    document.getElementById('stat-patients').textContent = data.totalPatients;
+  } catch {}
+}
+
+// Auto-refresh queue every 15s
+setInterval(() => {
+  if (state.currentStep === 6) { refreshQueue(); loadNotifications(); }
+}, 15000);
+
+// Init
+loadStats();
+</script>
+</body>
+</html>
